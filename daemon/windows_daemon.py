@@ -148,7 +148,28 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def setup_windows():
+    """Configure Windows Firewall (UDP 9876, TCP 9877) and print local IP."""
+    for proto, port in [("UDP", UDP_PORT), ("TCP", TCP_PORT)]:
+        rule = f"WayTouch-{proto}-{port}"
+        subprocess.run(
+            ["netsh", "advfirewall", "firewall", "add", "rule",
+             f"name={rule}", "dir=in", "action=allow", f"protocol={proto}", f"localport={port}"],
+            capture_output=True
+        )
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+    except Exception:
+        ip = "127.0.0.1"
+    print(f"[WayTouch] Firewall configured for UDP:{UDP_PORT} & TCP:{TCP_PORT}")
+    print(f"[WayTouch] Enter this PC IP in the Android app: {ip}")
+
+
 if __name__ == "__main__":
+    setup_windows()
     threading.Thread(target=udp_listener, daemon=True).start()
     print(f"[WayTouch] HTTP API listening on :{TCP_PORT}")
     ThreadingHTTPServer(("0.0.0.0", TCP_PORT), Handler).serve_forever()

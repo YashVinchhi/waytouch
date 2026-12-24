@@ -1,0 +1,32 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ master, main ]
+    paths:
+      - 'daemon/windows_daemon.py'
+      - '.github/workflows/build-windows-exe.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build WayTouch.exe
+        run: |
+          pyinstaller --onefile --name WayTouch --console daemon/windows_daemon.py
+
+      - name: Upload WayTouch.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: WayTouch-Windows-EXE
+          path: dist/WayTouch.exe
