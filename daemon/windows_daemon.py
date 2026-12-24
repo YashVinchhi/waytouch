@@ -97,6 +97,63 @@ def udp_listener():
                 user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, wheel * 120, 0)
 
 
+SKIP_KEYWORDS = ("uninstall", "readme", "help", "documentation", "license", "release notes", "website", "changelog")
+USAGE_FILE = os.path.join(os.path.expanduser("~"), ".waytouch_usage.json")
+MAX_APPS = 15
+
+
+def _load_usage():
+    try:
+        with open(USAGE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _record_usage(cmd: str):
+    usage = _load_usage()
+    key = cmd.strip().lower()
+    usage[key] = usage.get(key, 0) + 1
+    try:
+        with open(USAGE_FILE, "w", encoding="utf-8") as f:
+            json.dump(usage, f)
+    except Exception:
+        pass
+
+
+def discover_apps():
+    return [
+        {"name": "Task Manager", "cmd": "taskmgr.exe", "icon": ""},
+        {"name": "File Explorer", "cmd": "explorer.exe", "icon": ""},
+        {"name": "Chrome (Person 1)", "cmd": r'"C:\Program Files\Google\Chrome\Application\chrome.exe" --profile-directory="Default"', "icon": ""},
+        {"name": "Settings", "cmd": "ms-settings:", "icon": ""},
+        {"name": "Termius", "cmd": r"C:\Users\Admin\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Termius.lnk", "icon": ""},
+        {"name": "Another", "cmd": r"C:\Users\Admin\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Another.lnk", "icon": ""},
+        {"name": "OBS Studio", "cmd": r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\OBS Studio.lnk", "icon": ""},
+    ]
+
+
+def launch_app(cmd: str):
+    target = cmd.strip()
+    if target.lower().startswith("start "):
+        target = target[6:].strip()
+    print(f"[WayTouch] Launching: {target}")
+    try:
+        if target.lower() in ("cmd", "cmd.exe", "powershell", "powershell.exe"):
+            subprocess.Popen([target], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        elif target.lower().startswith(("http://", "https://")):
+            os.startfile(target)
+        else:
+            try:
+                os.startfile(target)
+            except OSError:
+                subprocess.Popen(cmd, shell=True)
+        return True, None
+    except Exception as e:
+        print(f"[WayTouch] Launch failed for '{cmd}': {e}")
+        return False, str(e)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send_json(self, code, obj):
         body = json.dumps(obj).encode("utf-8")
@@ -112,15 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/ping":
             return self._send_json(200, {"status": "ok"})
         if self.path == "/apps":
-            apps = [
-                {"name": "Browser", "cmd": "start https://google.com", "icon": ""},
-                {"name": "Terminal", "cmd": "start cmd", "icon": ""},
-                {"name": "PowerShell", "cmd": "start powershell", "icon": ""},
-                {"name": "VS Code", "cmd": "start code", "icon": ""},
-                {"name": "Explorer", "cmd": "start explorer", "icon": ""},
-                {"name": "Task Manager", "cmd": "start taskmgr", "icon": ""},
-            ]
-            return self._send_json(200, apps)
+            return self._send_json(200, discover_apps())
         if self.path == "/services":
             services = [
                 {"name": "Spooler", "unit": "Spooler", "running": True},
@@ -144,9 +193,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True})
         if self.path == "/launch":
             cmd = payload.get("cmd", "")
-            if cmd:
-                subprocess.Popen(cmd, shell=True)
-            return self._send_json(200, {"ok": True})
+            if not cmd:
+                return self._send_json(400, {"ok": False, "error": "missing cmd"})
+            ok, err = launch_app(cmd)
+            if ok:
+                _record_usage(cmd)
+                return self._send_json(200, {"ok": True})
+            return self._send_json(500, {"ok": False, "error": err})
         if self.path == "/service":
             name = payload.get("unit") or payload.get("name", "")
             action = payload.get("action", "restart")
@@ -156,7 +209,16 @@ class Handler(BaseHTTPRequestHandler):
                 subprocess.Popen(f'net stop "{name}" && net start "{name}"', shell=True)
             return self._send_json(200, {"ok": True})
         if self.path == "/unlock":
-            return self._send_json(200, {"ok": True})
+            password = payload.get("password", "")
+            if not password:
+                return self._send_json(400, {"error": "missing password"})
+            # Wake screen / dismiss lock screen overlay with Shift, wait, type password, press Enter
+            import time
+            send_key_combo("SHIFT")
+            time.sleep(0.3)
+            type_text(password)
+            send_key_combo("ENTER")
+            return self._send_json(200, {"unlocked": True})
         self._send_json(404, {"error": "not found"})
 
     def log_message(self, format, *args):

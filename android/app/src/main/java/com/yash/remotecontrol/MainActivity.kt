@@ -420,8 +420,20 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 feedback.playSuccess(it)
                 saveHost()
-                postJson("/launch", JSONObject().put("cmd", cmd))
-                Toast.makeText(this@MainActivity, "Launching $name", Toast.LENGTH_SHORT).show()
+                postJson(
+                    "/launch",
+                    JSONObject().put("cmd", cmd),
+                    onSuccess = {
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "Launching $name", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onError = { err ->
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "Launch failed: $err", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
             }
         }
         val ivIcon = ImageView(this).apply {
@@ -900,7 +912,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun postJson(path: String, json: JSONObject) {
+    private fun postJson(
+        path: String,
+        json: JSONObject,
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null
+    ) {
         val host = currentHost.trim()
         io.execute {
             try {
@@ -912,8 +929,16 @@ class MainActivity : AppCompatActivity() {
                     setRequestProperty("X-Auth-Token", authToken)
                 }
                 conn.outputStream.write(json.toString().toByteArray())
-                conn.responseCode
-            } catch (_: Exception) {}
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    onSuccess?.invoke()
+                } else {
+                    val errBody = conn.errorStream?.bufferedReader()?.readText()?.trim().orEmpty()
+                    onError?.invoke(if (errBody.isNotEmpty()) "HTTP $code: $errBody" else "HTTP $code")
+                }
+            } catch (e: Exception) {
+                onError?.invoke(e.message ?: "network error")
+            }
         }
     }
 }
