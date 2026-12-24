@@ -211,7 +211,13 @@ static void *udp_thread(void *arg) {
 
 static int is_service_active(const char *unit) {
     char cmd[256];
-    snprintf(cmd, sizeof(cmd), "systemctl is-active --quiet %s 2>/dev/null", unit);
+    if (strncmp(unit, "docker:", 7) == 0) {
+        snprintf(cmd, sizeof(cmd),
+            "docker inspect -f '{{.State.Running}}' %s 2>/dev/null | grep -q true",
+            unit + 7);
+    } else {
+        snprintf(cmd, sizeof(cmd), "systemctl is-active --quiet %s 2>/dev/null", unit);
+    }
     int rc = system(cmd);
     return (rc == 0) ? 1 : 0;
 }
@@ -269,8 +275,8 @@ static void *handle_client(void *arg) {
     if (strncmp(buf, "GET /ping", 9) == 0) {
         send_http(client, 200, "{\"status\":\"ok\"}");
     } else if (strncmp(buf, "GET /services", 13) == 0) {
-        const char *names[]  = {"Gitea", "Immich", "SLMS", "Iveraxis"};
-        const char *units[]  = {"gitea-compose.service", "immich.service", "slms.service", "iveraxis.service"};
+        const char *names[]  = {"Gitea", "Immich", "Iveraxis", "SLMS"};
+        const char *units[]  = {"docker:gitea", "docker:immich_server", "docker:iveraxis-backend-1", "slms.service"};
         char out[2048] = "[";
         for (int i = 0; i < 4; i++) {
             int active = is_service_active(units[i]);
@@ -302,7 +308,11 @@ static void *handle_client(void *arg) {
         extract_json_str(body, "action", action, sizeof(action));
         if (strlen(unit) > 0 && (strcmp(action, "start") == 0 || strcmp(action, "stop") == 0 || strcmp(action, "restart") == 0)) {
             char cmd[256];
-            snprintf(cmd, sizeof(cmd), "systemctl %s %s >/dev/null 2>&1 &", action, unit);
+            if (strncmp(unit, "docker:", 7) == 0) {
+                snprintf(cmd, sizeof(cmd), "docker %s %s >/dev/null 2>&1 &", action, unit + 7);
+            } else {
+                snprintf(cmd, sizeof(cmd), "systemctl %s %s >/dev/null 2>&1 &", action, unit);
+            }
             system(cmd);
             send_http(client, 200, "{\"ok\":true}");
         } else {
