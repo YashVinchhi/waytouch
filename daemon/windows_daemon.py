@@ -72,18 +72,29 @@ def udp_listener():
     print(f"[WayTouch] UDP trackpad listening on :{UDP_PORT}")
     while True:
         data, _ = sock.recvfrom(1024)
-        if len(data) >= 12:
-            magic, kind, dx, dy = struct.unpack("!Ibbh", data[:8])
+        if len(data) >= 10:
+            magic, kind, dx, dy, state = struct.unpack("!IBhhB", data[:10])
             if magic != UDP_MAGIC:
                 continue
             if kind == 1:  # move
                 user32.mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0)
             elif kind == 2:  # left click
-                user32.mouse_event(MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+                if state == 1:
+                    user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+                elif state == 0:
+                    user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+                else:
+                    user32.mouse_event(MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
             elif kind == 3:  # right click
-                user32.mouse_event(MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
+                if state == 1:
+                    user32.mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0)
+                elif state == 0:
+                    user32.mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
+                else:
+                    user32.mouse_event(MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
             elif kind == 4:  # scroll
-                user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, dy * 120, 0)
+                wheel = dx if dx != 0 else dy
+                user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, wheel * 120, 0)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,23 +109,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("X-Auth-Token") != AUTH_TOKEN:
             return self._send_json(401, {"error": "unauthorized"})
+        if self.path == "/ping":
+            return self._send_json(200, {"status": "ok"})
         if self.path == "/apps":
             apps = [
-                {"name": "Browser", "cmd": "start https://google.com"},
-                {"name": "Terminal", "cmd": "start cmd"},
-                {"name": "PowerShell", "cmd": "start powershell"},
-                {"name": "VS Code", "cmd": "start code"},
-                {"name": "Explorer", "cmd": "start explorer"},
-                {"name": "Task Manager", "cmd": "start taskmgr"},
+                {"name": "Browser", "cmd": "start https://google.com", "icon": ""},
+                {"name": "Terminal", "cmd": "start cmd", "icon": ""},
+                {"name": "PowerShell", "cmd": "start powershell", "icon": ""},
+                {"name": "VS Code", "cmd": "start code", "icon": ""},
+                {"name": "Explorer", "cmd": "start explorer", "icon": ""},
+                {"name": "Task Manager", "cmd": "start taskmgr", "icon": ""},
             ]
-            return self._send_json(200, {"apps": apps})
+            return self._send_json(200, apps)
         if self.path == "/services":
             services = [
-                {"name": "Spooler", "status": "active"},
-                {"name": "W32Time", "status": "active"},
-                {"name": "WinRM", "status": "inactive"},
+                {"name": "Spooler", "unit": "Spooler", "running": True},
+                {"name": "W32Time", "unit": "W32Time", "running": True},
+                {"name": "WinRM", "unit": "WinRM", "running": False},
             ]
-            return self._send_json(200, {"services": services})
+            return self._send_json(200, services)
         self._send_json(404, {"error": "not found"})
 
     def do_POST(self):
@@ -135,10 +148,12 @@ class Handler(BaseHTTPRequestHandler):
                 subprocess.Popen(cmd, shell=True)
             return self._send_json(200, {"ok": True})
         if self.path == "/service":
-            name = payload.get("name", "")
+            name = payload.get("unit") or payload.get("name", "")
             action = payload.get("action", "restart")
             if name and action in ("start", "stop"):
                 subprocess.Popen(["net", action, name], shell=True)
+            elif name and action == "restart":
+                subprocess.Popen(f'net stop "{name}" && net start "{name}"', shell=True)
             return self._send_json(200, {"ok": True})
         if self.path == "/unlock":
             return self._send_json(200, {"ok": True})
