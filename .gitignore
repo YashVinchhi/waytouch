@@ -1,0 +1,11 @@
+# C binary
+daemon/remote-daemon
+
+# Android build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+*.ap_
+*.dex
+local.properties

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ultra-Lightweight Native Remote Mouse & Service Daemon
+After=network.target
+
+[Service]
+ExecStart=/home/yash-vinchhi/hosted/service/daemon/remote-daemon
+Restart=always
+RestartSec=2
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
