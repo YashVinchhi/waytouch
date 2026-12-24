@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""
+WayTouch Windows Daemon
+Compatible with the WayTouch Android app (UDP:9876 trackpad/mouse, TCP:9877 HTTP API).
+Requires Python 3.8+ on Windows 10/11 (no third-party packages required).
+"""
+
+import ctypes
+import json
+import os
+import socket
+import struct
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+UDP_PORT = 9876
+TCP_PORT = 9877
+UDP_MAGIC = 0x59415348
+AUTH_TOKEN = "yash-remote-2026"
+
+user32 = ctypes.windll.user32
+
+MOUSEEVENTF_MOVE = 0x0001
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_RIGHTDOWN = 0x0008
+MOUSEEVENTF_RIGHTUP = 0x0010
+MOUSEEVENTF_WHEEL = 0x0800
+
+KEYEVENTF_KEYUP = 0x0002
+
+VK_MAP = {
+    "ESC": 0x1B, "TAB": 0x09, "ENTER": 0x0D, "BACKSPACE": 0x08,
+    "SPACE": 0x20, "UP": 0x26, "DOWN": 0x28, "LEFT": 0x25, "RIGHT": 0x27,
+    "CTRL": 0x11, "ALT": 0x12, "SHIFT": 0x10, "SUPER": 0x5B, "WIN": 0x5B,
+    "VOL_UP": 0xAF, "VOL_DOWN": 0xAE, "MUTE": 0xAD, "PLAY_PAUSE": 0xB3,
+    "HOME": 0x24, "END": 0x23, "PGUP": 0x21, "PGDN": 0x22, "DEL": 0x2E,
+}
+
+
+def send_key_combo(combo: str):
+    parts = [p.strip().upper() for p in combo.split("+") if p.strip()]
+    vks = []
+    for p in parts:
+        if p in VK_MAP:
+            vks.append(VK_MAP[p])
+        elif len(p) == 1:
+            vks.append(ord(p))
+    for vk in vks:
+        user32.keybd_event(vk, 0, 0, 0)
+    for vk in reversed(vks):
+        user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
+
+
+def type_text(text: str):
+    for ch in text:
+        vk_scan = user32.VkKeyScanW(ord(ch))
+        vk = vk_scan & 0xFF
+        shift = (vk_scan >> 8) & 1
+        if shift:
+            user32.keybd_event(0x10, 0, 0, 0)
+        user32.keybd_event(vk, 0, 0, 0)
+        user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
+        if shift:
+            user32.keybd_event(0x10, 0, KEYEVENTF_KEYUP, 0)
+
+
+def udp_listener():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("0.0.0.0", UDP_PORT))
+    print(f"[WayTouch] UDP trackpad listening on :{UDP_PORT}")
+    while True:
+        data, _ = sock.recvfrom(1024)
+        if len(data) >= 12:
+            magic, kind, dx, dy = struct.unpack("!Ibbh", data[:8])
+            if magic != UDP_MAGIC:
+                continue
+            if kind == 1:  # move
+                user32.mouse_event(MOUSEEVENTF_MOVE, dx, dy, 0, 0)
+            elif kind == 2:  # left click
+                user32.mouse_event(MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            elif kind == 3:  # right click
+                user32.mouse_event(MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
+            elif kind == 4:  # scroll
+                user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, dy * 120, 0)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send_json(self, code, obj):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get("X-Auth-Token") != AUTH_TOKEN:
+            return self._send_json(401, {"error": "unauthorized"})
+        if self.path == "/apps":
+            apps = [
+                {"name": "Browser", "cmd": "start https://google.com"},
+                {"name": "Terminal", "cmd": "start cmd"},
+                {"name": "PowerShell", "cmd": "start powershell"},
+                {"name": "VS Code", "cmd": "start code"},
+                {"name": "Explorer", "cmd": "start explorer"},
+                {"name": "Task Manager", "cmd": "start taskmgr"},
+            ]
+            return self._send_json(200, {"apps": apps})
+        if self.path == "/services":
+            services = [
+                {"name": "Spooler", "status": "active"},
+                {"name": "W32Time", "status": "active"},
+                {"name": "WinRM", "status": "inactive"},
+            ]
+            return self._send_json(200, {"services": services})
+        self._send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.headers.get("X-Auth-Token") != AUTH_TOKEN:
+            return self._send_json(401, {"error": "unauthorized"})
+        length = int(self.headers.get("Content-Length", 0))
+        payload = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path == "/key":
+            send_key_combo(payload.get("key", ""))
+            return self._send_json(200, {"ok": True})
+        if self.path == "/type":
+            type_text(payload.get("text", ""))
+            return self._send_json(200, {"ok": True})
+        if self.path == "/launch":
+            cmd = payload.get("cmd", "")
+            if cmd:
+                subprocess.Popen(cmd, shell=True)
+            return self._send_json(200, {"ok": True})
+        if self.path == "/service":
+            name = payload.get("name", "")
+            action = payload.get("action", "restart")
+            if name and action in ("start", "stop"):
+                subprocess.Popen(["net", action, name], shell=True)
+            return self._send_json(200, {"ok": True})
+        if self.path == "/unlock":
+            return self._send_json(200, {"ok": True})
+        self._send_json(404, {"error": "not found"})
+
+    def log_message(self, format, *args):
+        pass
+
+
+if __name__ == "__main__":
+    threading.Thread(target=udp_listener, daemon=True).start()
+    print(f"[WayTouch] HTTP API listening on :{TCP_PORT}")
+    ThreadingHTTPServer(("0.0.0.0", TCP_PORT), Handler).serve_forever()
