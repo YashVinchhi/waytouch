@@ -3,84 +3,130 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B0E14"
+    android:background="@color/obsidian_bg"
     android:orientation="vertical"
     android:paddingStart="16dp"
-    android:paddingTop="14dp"
+    android:paddingTop="12dp"
     android:paddingEnd="16dp"
-    android:paddingBottom="14dp">
+    android:paddingBottom="12dp">
 
-    <!-- Top Header Bar -->
+    <!-- Top Telemetry & Control Console Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_surface_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
 
-        <View
-            android:layout_width="8dp"
-            android:layout_height="8dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_input"
-            android:backgroundTint="#10B981" />
-
-        <TextView
-            android:id="@+id/tvHostBadge"
+        <!-- Host Status Pill (Tappable to open Settings) -->
+        <LinearLayout
+            android:id="@+id/hostStatusPill"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="PC: 192.168.1.5"
-            android:textColor="#F8FAFC"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="8dp">
+
+            <View
+                android:id="@+id/statusDot"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_status_dot" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvHostBadge"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="192.168.1.5"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvConnectionState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Checking host..."
+                    android:textColor="@color/text_muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnSfxToggle"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_input"
-            android:contentDescription="Toggle SFX"
-            android:padding="8dp"
+            android:contentDescription="Toggle sound effects"
+            android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_volume_on"
-            app:tint="#94A3B8" />
+            app:tint="@color/text_secondary" />
 
         <ImageButton
             android:id="@+id/btnSettings"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_input"
-            android:contentDescription="Settings"
-            android:padding="8dp"
+            android:contentDescription="Connection settings"
+            android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_settings"
-            app:tint="#94A3B8" />
+            app:tint="@color/text_secondary" />
 
-        <Button
+        <LinearLayout
             android:id="@+id/btnUnlock"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_input"
-            android:backgroundTint="#1E293B"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_unlock_pill"
+            android:clickable="true"
+            android:contentDescription="Unlock PC with biometrics"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="Unlock"
-            android:textAllCaps="false"
-            android:textColor="#38BDF8"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:paddingEnd="14dp">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:layout_marginEnd="6dp"
+                android:src="@drawable/ic_lock_open"
+                app:tint="@color/accent_emerald" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Unlock"
+                android:textColor="@color/accent_emerald"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Main Content Area -->
+    <!-- Main Content Viewport -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -107,18 +153,35 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:alpha="0.35"
-                    android:text="TOUCHPAD"
-                    android:textColor="#94A3B8"
-                    android:textSize="12sp"
-                    android:letterSpacing="0.2"
-                    android:textStyle="bold" />
+                    android:alpha="0.45"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:letterSpacing="0.24"
+                        android:text="WAYTOUCH PAD"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Tap to click  •  2-finger scroll &amp; right-click"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
             </FrameLayout>
 
+            <!-- Tactile Mouse Click Deck -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -131,10 +194,12 @@
                     android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_surface_card"
+                    android:background="@drawable/bg_keycap"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:text="Left Click"
                     android:textAllCaps="false"
-                    android:textColor="#E2E8F0"
+                    android:textColor="@color/text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -144,14 +209,17 @@
                     android:layout_height="48dp"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_surface_card"
+                    android:background="@drawable/bg_keycap"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:text="Right Click"
                     android:textAllCaps="false"
-                    android:textColor="#E2E8F0"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Quick Type Bar -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -167,45 +235,107 @@
                     android:layout_height="42dp"
                     android:layout_weight="1"
                     android:background="@android:color/transparent"
-                    android:hint="Type to send to PC..."
+                    android:hint="Type text to send to PC..."
                     android:imeOptions="actionSend"
                     android:inputType="text"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
-                    android:textColor="#F8FAFC"
-                    android:textColorHint="#64748B"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
                     android:textSize="14sp" />
 
-                <Button
+                <LinearLayout
                     android:id="@+id/btnSendText"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:background="@drawable/bg_input"
-                    android:backgroundTint="#38BDF8"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:text="Send"
-                    android:textAllCaps="false"
-                    android:textColor="#0B0E14"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:backgroundTint="@color/accent_cyan"
+                    android:clickable="true"
+                    android:contentDescription="Send text"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginEnd="6dp"
+                        android:src="@drawable/ic_send"
+                        app:tint="@color/obsidian_bg" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Send"
+                        android:textColor="@color/obsidian_bg"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
         <!-- 2. Apps Panel -->
-        <ScrollView
+        <LinearLayout
             android:id="@+id/panelApps"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/appsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingBottom="8dp" />
-        </ScrollView>
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_surface_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:id="@+id/tvAppsStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="PC App Launcher"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnRefreshApps"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/bg_input"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Refresh"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_cyan"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/appsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="8dp" />
+            </ScrollView>
+        </LinearLayout>
 
         <!-- 3. Services Panel -->
         <LinearLayout
@@ -218,11 +348,14 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_surface_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="8dp">
 
                 <TextView
                     android:id="@+id/tvServicesStatus"
@@ -230,19 +363,22 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Services: Ready"
-                    android:textColor="#94A3B8"
-                    android:textSize="13sp" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnRefreshServices"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="32dp"
                     android:background="@drawable/bg_input"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:text="Refresh"
                     android:textAllCaps="false"
-                    android:textColor="#38BDF8"
+                    android:textColor="@color/accent_cyan"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -250,7 +386,8 @@
             <ScrollView
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:scrollbars="none">
 
                 <LinearLayout
                     android:id="@+id/servicesContainer"
@@ -266,6 +403,7 @@
             android:id="@+id/panelKeyboard"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:scrollbars="none"
             android:visibility="gone">
 
             <LinearLayout
@@ -277,60 +415,157 @@
         </ScrollView>
     </FrameLayout>
 
-    <!-- Bottom Pill Navigation Bar -->
+    <!-- Bottom Floating Pill Navigation Dock -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_nav_pill"
         android:orientation="horizontal"
-        android:padding="4dp">
+        android:padding="5dp">
 
-        <Button
+        <LinearLayout
             android:id="@+id/tabTrackpad"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:text="Trackpad"
-            android:textAllCaps="false"
-            android:textColor="#F8FAFC"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:background="@drawable/bg_nav_active"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-        <Button
+            <ImageView
+                android:id="@+id/iconTabTrackpad"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_mouse"
+                app:tint="@color/accent_cyan" />
+
+            <TextView
+                android:id="@+id/labelTabTrackpad"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Trackpad"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabApps"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:background="@android:color/transparent"
-            android:text="Apps"
-            android:textAllCaps="false"
-            android:textColor="#64748B"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-        <Button
+            <ImageView
+                android:id="@+id/iconTabApps"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_apps"
+                app:tint="@color/text_muted" />
+
+            <TextView
+                android:id="@+id/labelTabApps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Apps"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabServices"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:background="@android:color/transparent"
-            android:text="Services"
-            android:textAllCaps="false"
-            android:textColor="#64748B"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-        <Button
+            <ImageView
+                android:id="@+id/iconTabServices"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_terminal"
+                app:tint="@color/text_muted" />
+
+            <TextView
+                android:id="@+id/labelTabServices"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Services"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabKeyboard"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="52dp"
             android:layout_weight="1"
             android:background="@android:color/transparent"
-            android:text="Keyboard"
-            android:textAllCaps="false"
-            android:textColor="#64748B"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/iconTabKeyboard"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_keyboard"
+                app:tint="@color/text_muted" />
+
+            <TextView
+                android:id="@+id/labelTabKeyboard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Keyboard"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tabTaskManager"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/iconTabTaskManager"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@android:drawable/ic_menu_info_details"
+                app:tint="@color/text_muted" />
+
+            <TextView
+                android:id="@+id/labelTabTaskManager"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Tasks"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

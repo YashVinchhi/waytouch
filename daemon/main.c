@@ -6,16 +6,19 @@
 #include <linux/uinput.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/statvfs.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 #define UDP_PORT 9876
 #define TCP_PORT 9877
+#define STATS_PORT 45931
 #define AUTH_TOKEN "yash-remote-2026"
 #define UDP_MAGIC 0x59415348 /* "YASH" */
 
@@ -216,6 +219,8 @@ static int is_service_active(const char *unit) {
         snprintf(cmd, sizeof(cmd),
             "docker inspect -f '{{.State.Running}}' %s 2>/dev/null | grep -q true",
             unit + 7);
+    } else if (strncmp(unit, "proc:", 5) == 0) {
+        snprintf(cmd, sizeof(cmd), "pgrep -f '%s' >/dev/null 2>&1", unit + 5);
     } else {
         snprintf(cmd, sizeof(cmd), "systemctl is-active --quiet %s 2>/dev/null", unit);
     }
@@ -223,8 +228,36 @@ static int is_service_active(const char *unit) {
     return (rc == 0) ? 1 : 0;
 }
 
+static void get_service_since(const char *unit, char *out, size_t max_len) {
+    out[0] = '\0';
+    char cmd[256];
+    if (strncmp(unit, "docker:", 7) == 0) {
+        snprintf(cmd, sizeof(cmd),
+            "docker inspect -f '{{.State.StartedAt}}' %s 2>/dev/null | cut -c1-16 | tr 'T' ' '",
+            unit + 7);
+    } else if (strncmp(unit, "proc:", 5) == 0) {
+        snprintf(cmd, sizeof(cmd),
+            "pid=$(pgrep -f '%s' | head -n1); [ -n \"$pid\" ] && ps -p \"$pid\" -o lstart= 2>/dev/null",
+            unit + 5);
+    } else {
+        snprintf(cmd, sizeof(cmd),
+            "systemctl show -p ActiveEnterTimestamp --value %s 2>/dev/null",
+            unit);
+    }
+    FILE *fp = popen(cmd, "r");
+    if (fp) {
+        if (fgets(out, (int)max_len, fp)) {
+            size_t len = strlen(out);
+            while (len > 0 && (out[len - 1] == '\n' || out[len - 1] == '\r' || out[len - 1] == ' ')) {
+                out[--len] = '\0';
+            }
+        }
+        pclose(fp);
+    }
+}
+
 static void send_http(int client, int status, const char *body) {
-    char resp[8192];
+    char resp[16384];
     const char *st = (status == 200) ? "200 OK" :
                      (status == 401) ? "401 Unauthorized" : "400 Bad Request";
     int len = snprintf(resp, sizeof(resp),
@@ -452,15 +485,19 @@ static void *handle_client(void *arg) {
             fclose(f);
         }
     } else if (strncmp(buf, "GET /services", 13) == 0) {
-        const char *names[]  = {"Gitea", "Immich", "Iveraxis", "SLMS"};
-        const char *units[]  = {"docker:gitea", "docker:immich_server", "docker:iveraxis-backend-1", "slms.service"};
-        char out[2048] = "[";
-        for (int i = 0; i < 4; i++) {
+        const char *names[]  = {"Gitea", "Immich", "Iveraxis", "SLMS", "1Panel", "Ollama", "Infra Wiki", "AttendX", "MySQL", "Nginx"};
+        const char *units[]  = {"docker:gitea", "docker:immich_server", "docker:iveraxis-backend-1", "nginx.service", "docker:1panel", "ollama.service", "docker:infra-wiki", "proc:AttendX/server/server.js", "mysql.service", "nginx.service"};
+        const char *ports[]  = {"8087", "2283", "3001", "6969", "8099", "11434", "8092", "8098", "3306", "80"};
+        const char *urls[]   = {"http://{host}:8087", "http://{host}:2283", "http://{host}:3001", "http://slms.ripaldesign.studio", "http://{host}:8099", "http://{host}:11434", "http://{host}:8092", "http://{host}:8098", "", "http://{host}:80"};
+        char out[8192] = "[";
+        for (int i = 0; i < 10; i++) {
             int active = is_service_active(units[i]);
-            char item[256];
+            char since[128] = "";
+            if (active) get_service_since(units[i], since, sizeof(since));
+            char item[512];
             snprintf(item, sizeof(item),
-                "%s{\"name\":\"%s\",\"unit\":\"%s\",\"running\":%s}",
-                (i > 0 ? "," : ""), names[i], units[i], active ? "true" : "false");
+                "%s{\"name\":\"%s\",\"unit\":\"%s\",\"running\":%s,\"port\":\"%s\",\"since\":\"%s\",\"url\":\"%s\"}",
+                (i > 0 ? "," : ""), names[i], units[i], active ? "true" : "false", ports[i], since, urls[i]);
             strcat(out, item);
         }
         strcat(out, "]");
@@ -509,9 +546,15 @@ static void *handle_client(void *arg) {
         extract_json_str(body, "cmd", app, sizeof(app));
         if (strlen(app) > 0) {
             char cmd[512];
-            snprintf(cmd, sizeof(cmd),
-                "su - yash-vinchhi -c 'WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 nohup %s >/dev/null 2>&1 &'",
-                app);
+            if (strcmp(app, "htop") == 0 || strncmp(app, "htop ", 5) == 0) {
+                snprintf(cmd, sizeof(cmd),
+                    "systemd-run --uid=1000 --gid=1000 --setenv=DISPLAY=:0 --setenv=WAYLAND_DISPLAY=wayland-0 --setenv=XDG_RUNTIME_DIR=/run/user/1000 --setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus /bin/sh -c 'ptyxis -- %s' >/dev/null 2>&1 &",
+                    app);
+            } else {
+                snprintf(cmd, sizeof(cmd),
+                    "systemd-run --uid=1000 --gid=1000 --setenv=DISPLAY=:0 --setenv=WAYLAND_DISPLAY=wayland-0 --setenv=XDG_RUNTIME_DIR=/run/user/1000 --setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus /bin/sh -c '%s' >/dev/null 2>&1 &",
+                    app);
+            }
             system(cmd);
             send_http(client, 200, "{\"launched\":true}");
         } else {
@@ -525,6 +568,262 @@ static void *handle_client(void *arg) {
     return NULL;
 }
 
+static void read_cpu_times(unsigned long long *total, unsigned long long *idle) {
+    FILE *f = fopen("/proc/stat", "r");
+    if (!f) { *total = 0; *idle = 0; return; }
+    unsigned long long user=0, nice=0, sys=0, id=0, iow=0, irq=0, sirq=0, steal=0;
+    if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+               &user, &nice, &sys, &id, &iow, &irq, &sirq, &steal) >= 4) {
+        *idle = id + iow;
+        *total = user + nice + sys + id + iow + irq + sirq + steal;
+    }
+    fclose(f);
+}
+
+static void read_net_bytes(unsigned long long *rx_bytes, unsigned long long *tx_bytes) {
+    FILE *f = fopen("/proc/net/dev", "r");
+    *rx_bytes = 0; *tx_bytes = 0;
+    if (!f) return;
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        char *colon = strchr(line, ':');
+        if (!colon) continue;
+        *colon = '\0';
+        char *iface = line;
+        while (*iface == ' ') iface++;
+        if (strcmp(iface, "lo") == 0) continue;
+        unsigned long long rx = 0, tx = 0, dummy;
+        if (sscanf(colon + 1, "%llu %llu %llu %llu %llu %llu %llu %llu %llu",
+                   &rx, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &tx) == 9) {
+            *rx_bytes += rx;
+            *tx_bytes += tx;
+        }
+    }
+    fclose(f);
+}
+
+static unsigned long long read_disk_io_ms(const char *dev_path) {
+    const char *base = strrchr(dev_path, '/');
+    base = base ? base + 1 : dev_path;
+    FILE *f = fopen("/proc/diskstats", "r");
+    if (!f) return 0;
+    char line[512];
+    unsigned long long io_ms = 0;
+    while (fgets(line, sizeof(line), f)) {
+        int maj, min; char name[64];
+        unsigned long long d1, d2, d3, d4, d5, d6, d7, d8, d9, ticks;
+        if (sscanf(line, "%d %d %63s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu",
+                   &maj, &min, name, &d1, &d2, &d3, &d4, &d5, &d6, &d7, &d8, &d9, &ticks) == 13) {
+            if (strcmp(name, base) == 0) {
+                io_ms = ticks;
+                break;
+            }
+        }
+    }
+    fclose(f);
+    return io_ms;
+}
+
+static void *stats_server_thread(void *arg) {
+    (void)arg;
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    int opt = 1;
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(STATS_PORT);
+    addr.sin_addr.s_addr = INADDR_ANY;
+    if (bind(srv, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        perror("stats bind");
+        return NULL;
+    }
+    listen(srv, 8);
+    printf("remote-daemon stats listening on TCP:%d\n", STATS_PORT);
+
+    unsigned long long prev_total = 0, prev_idle = 0;
+    unsigned long long prev_rx = 0, prev_tx = 0;
+    unsigned long long prev_disk_io[16] = {0};
+    read_cpu_times(&prev_total, &prev_idle);
+    read_net_bytes(&prev_rx, &prev_tx);
+
+    while (1) {
+        int c = accept(srv, NULL, NULL);
+        if (c < 0) continue;
+
+        char req[64] = {0};
+        struct timeval tv = {0, 50000};
+        setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        ssize_t n = recv(c, req, sizeof(req) - 1, 0);
+        if (n > 0 && strncmp(req, "KILL ", 5) == 0) {
+            int kpid = atoi(req + 5);
+            if (kpid > 1) kill(kpid, SIGTERM);
+            const char *ok = "{\"ok\":true}\n";
+            send(c, ok, strlen(ok), 0);
+            close(c);
+            continue;
+        }
+
+        unsigned long long cur_total = 0, cur_idle = 0;
+        read_cpu_times(&cur_total, &cur_idle);
+        double cpu_pct = 0.0;
+        if (cur_total > prev_total) {
+            unsigned long long dt = cur_total - prev_total;
+            unsigned long long di = cur_idle - prev_idle;
+            cpu_pct = 100.0 * (double)(dt - di) / (double)dt;
+        }
+        prev_total = cur_total;
+        prev_idle = cur_idle;
+
+        unsigned long long cur_rx = 0, cur_tx = 0;
+        read_net_bytes(&cur_rx, &cur_tx);
+        double rx_kbps = (cur_rx >= prev_rx) ? (double)(cur_rx - prev_rx) / 1024.0 : 0.0;
+        double tx_kbps = (cur_tx >= prev_tx) ? (double)(cur_tx - prev_tx) / 1024.0 : 0.0;
+        prev_rx = cur_rx;
+        prev_tx = cur_tx;
+
+        long mem_total_kb = 0, mem_avail_kb = 0, mem_cached_kb = 0;
+        FILE *mf = fopen("/proc/meminfo", "r");
+        if (mf) {
+            char k[64]; long v;
+            while (fscanf(mf, "%63s %ld %*s", k, &v) == 2) {
+                if (strcmp(k, "MemTotal:") == 0) mem_total_kb = v;
+                else if (strcmp(k, "MemAvailable:") == 0) mem_avail_kb = v;
+                else if (strcmp(k, "Cached:") == 0) mem_cached_kb = v;
+            }
+            fclose(mf);
+        }
+        long mem_used_mb = (mem_total_kb - mem_avail_kb) / 1024;
+        long mem_total_mb = mem_total_kb / 1024;
+        long mem_cached_mb = mem_cached_kb / 1024;
+        double mem_pct = mem_total_kb > 0 ? 100.0 * (double)(mem_total_kb - mem_avail_kb) / (double)mem_total_kb : 0.0;
+
+        char cpu_model[128] = "Linux CPU";
+        double cpu_mhz = 0.0;
+        FILE *cf = fopen("/proc/cpuinfo", "r");
+        if (cf) {
+            char line[256];
+            while (fgets(line, sizeof(line), cf)) {
+                if (strncmp(line, "model name", 10) == 0 && strcmp(cpu_model, "Linux CPU") == 0) {
+                    char *c2 = strchr(line, ':');
+                    if (c2) {
+                        c2++; while (*c2 == ' ') c2++;
+                        c2[strcspn(c2, "\r\n")] = 0;
+                        snprintf(cpu_model, sizeof(cpu_model), "%s", c2);
+                    }
+                } else if (strncmp(line, "cpu MHz", 7) == 0 && cpu_mhz == 0.0) {
+                    char *c2 = strchr(line, ':');
+                    if (c2) cpu_mhz = atof(c2 + 1);
+                }
+            }
+            fclose(cf);
+        }
+
+        double uptime_sec = 0;
+        FILE *uf = fopen("/proc/uptime", "r");
+        if (uf) { if (fscanf(uf, "%lf", &uptime_sec) != 1) uptime_sec = 0; fclose(uf); }
+        int cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
+
+        char buf[16384];
+        int pos = snprintf(buf, sizeof(buf),
+            "{\"cpu\":%.1f,\"cpu_model\":\"%s\",\"cpu_ghz\":%.2f,\"cores\":%d,"
+            "\"mem_used_mb\":%ld,\"mem_total_mb\":%ld,\"mem_cached_mb\":%ld,\"mem_pct\":%.1f,"
+            "\"net_rx_kbps\":%.1f,\"net_tx_kbps\":%.1f,\"uptime_sec\":%.0f,\"disks\":[",
+            cpu_pct, cpu_model, cpu_mhz / 1000.0, cores,
+            mem_used_mb, mem_total_mb, mem_cached_mb, mem_pct,
+            rx_kbps, tx_kbps, uptime_sec);
+
+        // Scan /proc/mounts for real block devices (/dev/sd*, /dev/nvme*, /dev/mapper/*)
+        FILE *mntf = fopen("/proc/mounts", "r");
+        int dfirst = 1;
+        if (mntf) {
+            char dev[128], mnt[256], fstype[64];
+            char seen_devs[16][128];
+            int seen_cnt = 0;
+            while (fscanf(mntf, "%127s %255s %63s %*s %*d %*d", dev, mnt, fstype) == 3) {
+                if (strncmp(dev, "/dev/sd", 7) != 0 && strncmp(dev, "/dev/nvme", 9) != 0 && strncmp(dev, "/dev/mapper/", 12) != 0)
+                    continue;
+                int dup = 0;
+                for (int i = 0; i < seen_cnt; i++) if (strcmp(seen_devs[i], dev) == 0) dup = 1;
+                if (dup || seen_cnt >= 16) continue;
+                snprintf(seen_devs[seen_cnt++], 128, "%s", dev);
+                struct statvfs sv;
+                if (statvfs(mnt, &sv) == 0 && sv.f_blocks > 0) {
+                    unsigned long long tb = (unsigned long long)sv.f_blocks * sv.f_frsize;
+                    unsigned long long ab = (unsigned long long)sv.f_bavail * sv.f_frsize;
+                    double tg = (double)tb / (1024.0 * 1024.0 * 1024.0);
+                    double ug = (double)(tb - ab) / (1024.0 * 1024.0 * 1024.0);
+                    double dp = 100.0 * (double)(tb - ab) / (double)tb;
+                    unsigned long long cur_io = read_disk_io_ms(dev);
+                    int idx = seen_cnt - 1;
+                    double io_pct = (prev_disk_io[idx] > 0 && cur_io >= prev_disk_io[idx])
+                        ? (double)(cur_io - prev_disk_io[idx]) / 10.0 : 0.0;
+                    if (io_pct > 100.0) io_pct = 100.0;
+                    prev_disk_io[idx] = cur_io;
+                    pos += snprintf(buf + pos, sizeof(buf) - pos,
+                        "%s{\"mount\":\"%s\",\"dev\":\"%s\",\"used_gb\":%.1f,\"total_gb\":%.1f,\"pct\":%.1f,\"io_pct\":%.1f}",
+                        dfirst ? "" : ",", mnt, dev, ug, tg, dp, io_pct);
+                    dfirst = 0;
+                }
+            }
+            fclose(mntf);
+        }
+
+        pos += snprintf(buf + pos, sizeof(buf) - pos, "],\"gpus\":[");
+        // Try nvidia-smi first
+        FILE *gf = popen("nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits 2>/dev/null", "r");
+        int gfirst = 1;
+        if (gf) {
+            char gname[128]; double gutil = 0, gmu = 0, gmt = 0, gtemp = 0;
+            while (fscanf(gf, " %127[^,], %lf, %lf, %lf, %lf", gname, &gutil, &gmu, &gmt, &gtemp) == 5) {
+                pos += snprintf(buf + pos, sizeof(buf) - pos,
+                    "%s{\"name\":\"%s\",\"util\":%.1f,\"mem_used_mb\":%.0f,\"mem_total_mb\":%.0f,\"temp\":%.0f}",
+                    gfirst ? "" : ",", gname, gutil, gmu, gmt, gtemp);
+                gfirst = 0;
+            }
+            pclose(gf);
+        }
+        if (gfirst) {
+            // Fallback: check /sys/class/drm/card*/device/gpu_busy_percent (AMD/Intel)
+            for (int card = 0; card < 4; card++) {
+                char pbuf[128];
+                snprintf(pbuf, sizeof(pbuf), "/sys/class/drm/card%d/device/gpu_busy_percent", card);
+                FILE *bf = fopen(pbuf, "r");
+                if (bf) {
+                    double util = 0;
+                    if (fscanf(bf, "%lf", &util) == 1) {
+                        pos += snprintf(buf + pos, sizeof(buf) - pos,
+                            "%s{\"name\":\"GPU %d\",\"util\":%.1f,\"mem_used_mb\":0,\"mem_total_mb\":0,\"temp\":0}",
+                            gfirst ? "" : ",", card, util);
+                        gfirst = 0;
+                    }
+                    fclose(bf);
+                }
+            }
+        }
+
+        pos += snprintf(buf + pos, sizeof(buf) - pos, "],\"procs\":[");
+
+        FILE *pf = popen("ps -eo pid,comm,%cpu,%mem --sort=-%cpu --no-headers | head -n 15", "r");
+        if (pf) {
+            int pid; char comm[128]; double pcpu, pmem; int first = 1;
+            while (fscanf(pf, "%d %127s %lf %lf", &pid, comm, &pcpu, &pmem) == 4) {
+                for (int i = 0; comm[i]; i++) if (comm[i] == '"' || comm[i] == '\\') comm[i] = '_';
+                pos += snprintf(buf + pos, sizeof(buf) - pos,
+                    "%s{\"pid\":%d,\"name\":\"%s\",\"cpu\":%.1f,\"mem\":%.1f}",
+                    first ? "" : ",", pid, comm, pcpu, pmem);
+                first = 0;
+                if (pos >= (int)sizeof(buf) - 256) break;
+            }
+            pclose(pf);
+        }
+        pos += snprintf(buf + pos, sizeof(buf) - pos, "]}\n");
+        send(c, buf, pos, 0);
+        close(c);
+    }
+    return NULL;
+}
+
 int main(void) {
     if (init_uinput() < 0) {
         return 1;
@@ -533,6 +832,10 @@ int main(void) {
     pthread_t udp_tid;
     pthread_create(&udp_tid, NULL, udp_thread, NULL);
     pthread_detach(udp_tid);
+
+    pthread_t stats_tid;
+    pthread_create(&stats_tid, NULL, stats_server_thread, NULL);
+    pthread_detach(stats_tid);
 
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     int opt = 1;
