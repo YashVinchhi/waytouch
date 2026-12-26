@@ -73,9 +73,9 @@ class PcGaugeWidgetProvider : AppWidgetProvider() {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
 
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1C1C1C") }
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FFFFFF") }
             val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#383838")
+                color = Color.parseColor("#E2E2E6")
                 style = Paint.Style.STROKE
                 strokeWidth = 4f
             }
@@ -85,8 +85,8 @@ class PcGaugeWidgetProvider : AppWidgetProvider() {
             val netPct = (netKbps / 1024f * 10f).coerceIn(0f, 100f)
             val netLabel = if (netKbps >= 1024f) String.format("%.1f MB/s", netKbps / 1024f) else "${netKbps.toInt()} KB/s"
 
-            drawGaugeStatic(canvas, w * 0.18f, h * 0.52f, 88f, cpu, "${cpu.toInt()}%", "CPU", Color.parseColor("#38BDF8"))
-            drawGaugeStatic(canvas, w * 0.50f, h * 0.52f, 88f, mem, "${mem.toInt()}%", "RAM", Color.parseColor("#C084FC"))
+            drawGaugeStatic(canvas, w * 0.18f, h * 0.52f, 88f, cpu, "${cpu.toInt()}%", "CPU", Color.parseColor("#18181B"))
+            drawGaugeStatic(canvas, w * 0.50f, h * 0.52f, 88f, mem, "${mem.toInt()}%", "RAM", Color.parseColor("#52525B"))
             drawGaugeStatic(canvas, w * 0.82f, h * 0.52f, 88f, netPct, netLabel, if (online) "NET" else "OFFLINE", Color.parseColor("#FB923C"))
 
             return bmp

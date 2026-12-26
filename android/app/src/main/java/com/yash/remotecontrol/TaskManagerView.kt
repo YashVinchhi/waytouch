@@ -37,29 +37,29 @@ class TaskManagerView @JvmOverloads constructor(
     private var activeTab = 0 // 0 = Performance, 1 = Processes
     private var selectedKey = "CPU"
 
-    private val bgPaint = Paint().apply { color = Color.parseColor("#1C1C1C") }
-    private val cardPaint = Paint().apply { color = Color.parseColor("#252526") }
-    private val cardSelectedPaint = Paint().apply { color = Color.parseColor("#2D2D30") }
+    private val bgPaint = Paint().apply { color = Color.parseColor("#F7F7F8") }
+    private val cardPaint = Paint().apply { color = Color.parseColor("#FFFFFF") }
+    private val cardSelectedPaint = Paint().apply { color = Color.parseColor("#EFEFF1") }
     private val borderPaint = Paint().apply {
-        color = Color.parseColor("#383838")
+        color = Color.parseColor("#E2E2E6")
         style = Paint.Style.STROKE
         strokeWidth = 2f
     }
     private val gridPaint = Paint().apply {
-        color = Color.parseColor("#2E2E2E")
+        color = Color.parseColor("#EAEAED")
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
     }
     private val textPrimary = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F3F3F3")
+        color = Color.parseColor("#111113")
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val textSecondary = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#A0A0A0")
+        color = Color.parseColor("#52525B")
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
     private val textMono = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#E0E0E0")
+        color = Color.parseColor("#27272A")
         typeface = Typeface.MONOSPACE
     }
 
@@ -146,7 +146,7 @@ class TaskManagerView @JvmOverloads constructor(
             tabRects[i] = RectF(left, pad, left + tabW, pad + tabH)
             canvas.drawRoundRect(tabRects[i], 8f * dp, 8f * dp, if (activeTab == i) cardSelectedPaint else cardPaint)
             if (activeTab == i) {
-                val accent = Paint().apply { color = Color.parseColor("#38BDF8") }
+                val accent = Paint().apply { color = Color.parseColor("#18181B") }
                 canvas.drawRect(left + 12f * dp, pad + tabH - 3f * dp, left + tabW - 12f * dp, pad + tabH, accent)
             }
             textPrimary.textSize = 14f * dp
@@ -172,15 +172,15 @@ class TaskManagerView @JvmOverloads constructor(
 
     private fun drawPerformance(canvas: Canvas, pad: Float, top: Float) {
         val items = mutableListOf<SidebarItem>()
-        items.add(SidebarItem("CPU", "CPU", "${stats.cpu.toInt()}% • ${stats.cpuGhz} GHz", Color.parseColor("#38BDF8")))
-        items.add(SidebarItem("MEM", "Memory", "${stats.memUsedMb / 1024}/${stats.memTotalMb / 1024} GB (${stats.memPct.toInt()}%)", Color.parseColor("#C084FC")))
+        items.add(SidebarItem("CPU", "CPU", "${stats.cpu.toInt()}% • ${stats.cpuGhz} GHz", Color.parseColor("#18181B")))
+        items.add(SidebarItem("MEM", "Memory", "${stats.memUsedMb / 1024}/${stats.memTotalMb / 1024} GB (${stats.memPct.toInt()}%)", Color.parseColor("#3F3F46")))
         stats.disks.forEachIndexed { i, d ->
             val label = if (d.mount == "/") "Disk $i (/)" else "Disk $i (${d.mount.substringAfterLast('/')})"
-            items.add(SidebarItem("DISK_$i", label, "${d.ioPct.toInt()}% • ${d.usedGb.toInt()}/${d.totalGb.toInt()} GB", Color.parseColor("#4ADE80")))
+            items.add(SidebarItem("DISK_$i", label, "${d.ioPct.toInt()}% • ${d.usedGb.toInt()}/${d.totalGb.toInt()} GB", Color.parseColor("#52525B")))
         }
-        items.add(SidebarItem("NET", "Network", "${(stats.netRxKbps + stats.netTxKbps).toInt()} KB/s", Color.parseColor("#FB923C")))
+        items.add(SidebarItem("NET", "Network", "${(stats.netRxKbps + stats.netTxKbps).toInt()} KB/s", Color.parseColor("#71717A")))
         stats.gpus.forEachIndexed { i, g ->
-            items.add(SidebarItem("GPU_$i", "GPU $i", "${g.util.toInt()}% • ${g.temp.toInt()}°C", Color.parseColor("#F472B6")))
+            items.add(SidebarItem("GPU_$i", "GPU $i", "${g.util.toInt()}% • ${g.temp.toInt()}°C", Color.parseColor("#27272A")))
         }
 
         val sideW = width * 0.33f
@@ -384,7 +384,7 @@ class TaskManagerView @JvmOverloads constructor(
             procRowHitboxes.add(p.pid to rowRect)
 
             if (selectedPid == p.pid) {
-                val selPaint = Paint().apply { color = Color.parseColor("#37373D") }
+                val selPaint = Paint().apply { color = Color.parseColor("#EFEFF1") }
                 canvas.drawRect(rowRect, selPaint)
             }
 
@@ -407,7 +407,7 @@ class TaskManagerView @JvmOverloads constructor(
             val btnW = 110f * dp
             val btnH = 36f * dp
             endTaskRect = RectF(width - pad - btnW, height - pad - btnH, width - pad, height - pad)
-            val btnPaint = Paint().apply { color = Color.parseColor("#C50F1F") }
+            val btnPaint = Paint().apply { color = Color.parseColor("#18181B") }
             canvas.drawRoundRect(endTaskRect, 6f * dp, 6f * dp, btnPaint)
             textPrimary.textSize = 13f * dp
             textPrimary.textAlign = Paint.Align.CENTER

@@ -61,8 +61,9 @@ static int init_uinput(void) {
     ioctl(uinput_fd, UI_SET_RELBIT, REL_X);
     ioctl(uinput_fd, UI_SET_RELBIT, REL_Y);
     ioctl(uinput_fd, UI_SET_RELBIT, REL_WHEEL);
+    ioctl(uinput_fd, UI_SET_RELBIT, REL_HWHEEL);
 
-    for (int k = 1; k < 128; k++) {
+    for (int k = 1; k < 256; k++) {
         ioctl(uinput_fd, UI_SET_KEYBIT, k);
     }
 
@@ -204,7 +205,8 @@ static void *udp_thread(void *arg) {
                     emit(EV_KEY, btn, pkt.state ? 1 : 0); syn();
                 }
             } else if (pkt.type == 4) {
-                emit(EV_REL, REL_WHEEL, x);
+                if (x != 0) emit(EV_REL, REL_WHEEL, x);
+                if (y != 0) emit(EV_REL, REL_HWHEEL, y);
                 syn();
             }
             pthread_mutex_unlock(&uinput_lock);
@@ -321,6 +323,13 @@ static int lookup_keycode(const char *name) {
     if (strcasecmp(name, "f10") == 0) return KEY_F10;
     if (strcasecmp(name, "f11") == 0) return KEY_F11;
     if (strcasecmp(name, "f12") == 0) return KEY_F12;
+    if (strcasecmp(name, "volumeup") == 0 || strcasecmp(name, "volup") == 0) return KEY_VOLUMEUP;
+    if (strcasecmp(name, "volumedown") == 0 || strcasecmp(name, "voldown") == 0) return KEY_VOLUMEDOWN;
+    if (strcasecmp(name, "mute") == 0) return KEY_MUTE;
+    if (strcasecmp(name, "playpause") == 0 || strcasecmp(name, "play") == 0 || strcasecmp(name, "pause") == 0) return KEY_PLAYPAUSE;
+    if (strcasecmp(name, "next") == 0 || strcasecmp(name, "nextsong") == 0) return KEY_NEXTSONG;
+    if (strcasecmp(name, "prev") == 0 || strcasecmp(name, "previous") == 0 || strcasecmp(name, "prevsong") == 0) return KEY_PREVIOUSSONG;
+    if (strcasecmp(name, "stop") == 0) return KEY_STOPCD;
     if (strlen(name) == 1) {
         static const int letter_keys[26] = {
             KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I,

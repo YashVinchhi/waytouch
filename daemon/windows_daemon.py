@@ -27,15 +27,29 @@ MOUSEEVENTF_LEFTUP = 0x0004
 MOUSEEVENTF_RIGHTDOWN = 0x0008
 MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_WHEEL = 0x0800
+MOUSEEVENTF_HWHEEL = 0x01000
 
 KEYEVENTF_KEYUP = 0x0002
 
 VK_MAP = {
-    "ESC": 0x1B, "TAB": 0x09, "ENTER": 0x0D, "BACKSPACE": 0x08,
-    "SPACE": 0x20, "UP": 0x26, "DOWN": 0x28, "LEFT": 0x25, "RIGHT": 0x27,
-    "CTRL": 0x11, "ALT": 0x12, "SHIFT": 0x10, "SUPER": 0x5B, "WIN": 0x5B,
-    "VOL_UP": 0xAF, "VOL_DOWN": 0xAE, "MUTE": 0xAD, "PLAY_PAUSE": 0xB3,
-    "HOME": 0x24, "END": 0x23, "PGUP": 0x21, "PGDN": 0x22, "DEL": 0x2E,
+    "ESC": 0x1B, "ESCAPE": 0x1B, "TAB": 0x09, "ENTER": 0x0D, "RETURN": 0x0D,
+    "BACKSPACE": 0x08, "SPACE": 0x20,
+    "UP": 0x26, "DOWN": 0x28, "LEFT": 0x25, "RIGHT": 0x27,
+    "CTRL": 0x11, "LCTRL": 0x11, "ALT": 0x12, "LALT": 0x12,
+    "SHIFT": 0x10, "LSHIFT": 0x10, "SUPER": 0x5B, "WIN": 0x5B, "META": 0x5B,
+    "VOL_UP": 0xAF, "VOLUMEUP": 0xAF, "VOLUP": 0xAF,
+    "VOL_DOWN": 0xAE, "VOLUMEDOWN": 0xAE, "VOLDOWN": 0xAE,
+    "MUTE": 0xAD,
+    "PLAY_PAUSE": 0xB3, "PLAYPAUSE": 0xB3, "PLAY": 0xB3, "PAUSE": 0xB3,
+    "NEXT": 0xB0, "NEXTSONG": 0xB0,
+    "PREV": 0xB1, "PREVIOUS": 0xB1, "PREVSONG": 0xB1,
+    "STOP": 0xB2,
+    "HOME": 0x24, "END": 0x23,
+    "PGUP": 0x21, "PAGEUP": 0x21, "PGDN": 0x22, "PAGEDOWN": 0x22,
+    "DEL": 0x2E, "DELETE": 0x2E, "INSERT": 0x2D, "INS": 0x2D,
+    "PRTSC": 0x2C, "PRINT": 0x2C,
+    "CAPSLOCK": 0x14, "NUMLOCK": 0x90,
+    **{f"F{i}": 0x6F + i for i in range(1, 13)},
 }
 
 
@@ -93,8 +107,10 @@ def udp_listener():
                 else:
                     user32.mouse_event(MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
             elif kind == 4:  # scroll
-                wheel = dx if dx != 0 else dy
-                user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, wheel * 120, 0)
+                if dx != 0:
+                    user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, dx * 120, 0)
+                if dy != 0:
+                    user32.mouse_event(MOUSEEVENTF_HWHEEL, 0, 0, dy * 120, 0)
 
 
 SKIP_KEYWORDS = ("uninstall", "readme", "help", "documentation", "license", "release notes", "website", "changelog")

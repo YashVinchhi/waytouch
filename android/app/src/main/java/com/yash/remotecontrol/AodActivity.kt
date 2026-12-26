@@ -159,9 +159,9 @@ private class AodView(context: Context, onExit: () -> Unit) : View(context) {
         val netPct = (netKbps / 1024f * 10f).coerceIn(0f, 100f)
         val netLabel = if (netKbps >= 1024f) String.format("%.1fM", netKbps / 1024f) else "${netKbps.toInt()}K"
 
-        drawGauge(canvas, width * 0.22f, cyGauge, r, cpu, "${cpu.toInt()}%", "CPU", Color.parseColor("#38BDF8"))
-        drawGauge(canvas, width * 0.50f, cyGauge, r, mem, "${mem.toInt()}%", "RAM", Color.parseColor("#C084FC"))
-        drawGauge(canvas, width * 0.78f, cyGauge, r, netPct, netLabel, if (online) "NET" else "OFF", Color.parseColor("#FB923C"))
+        drawGauge(canvas, width * 0.22f, cyGauge, r, cpu, "${cpu.toInt()}%", "CPU", Color.parseColor("#E5E5E5"))
+        drawGauge(canvas, width * 0.50f, cyGauge, r, mem, "${mem.toInt()}%", "RAM", Color.parseColor("#A1A1AA"))
+        drawGauge(canvas, width * 0.78f, cyGauge, r, netPct, netLabel, if (online) "NET" else "OFF", Color.parseColor("#71717A"))
 
         canvas.drawText("Double-tap to exit AOD", width / 2f, height - 32f * dp, hintPaint)
         canvas.restore()

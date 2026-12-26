@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Precision Hardware Console Palette -->
-    <color name="obsidian_bg">#080A0F</color>
-    <color name="obsidian_surface">#10141E</color>
-    <color name="obsidian_surface_elevated">#151B28</color>
-    <color name="obsidian_well">#0C1018</color>
-    <color name="obsidian_keycap">#1A2133</color>
-    <color name="obsidian_keycap_pressed">#242E46</color>
-    <color name="obsidian_border">#222B3F</color>
-    <color name="obsidian_border_strong">#2E3A54</color>
+    <!-- Bright Bold Figma-Inspired Palette -->
+    <color name="obsidian_bg">#F8F8FB</color>
+    <color name="obsidian_surface">#FFFFFF</color>
+    <color name="obsidian_surface_elevated">#F0F0F5</color>
+    <color name="obsidian_well">#EAEAF2</color>
+    <color name="obsidian_keycap">#F2F2F7</color>
+    <color name="obsidian_keycap_pressed">#E2E2EC</color>
+    <color name="obsidian_border">#E3E3EC</color>
+    <color name="obsidian_border_strong">#C8C8D6</color>
 
     <!-- Text Hierarchy -->
-    <color name="text_primary">#F8FAFC</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_muted">#64748B</color>
+    <color name="text_primary">#111114</color>
+    <color name="text_secondary">#52525E</color>
+    <color name="text_muted">#8A8A98</color>
 
-    <!-- Telemetry & Interactive Accents -->
-    <color name="accent_cyan">#38BDF8</color>
-    <color name="accent_cyan_dim">#1438BDF8</color>
-    <color name="accent_cyan_border">#4438BDF8</color>
-    <color name="accent_emerald">#10B981</color>
-    <color name="accent_emerald_dim">#1A10B981</color>
-    <color name="accent_amber">#F59E0B</color>
-    <color name="accent_coral">#F43F5E</color>
-    <color name="accent_coral_dim">#1AF43F5E</color>
+    <!-- Figma Signature Accents -->
+    <color name="accent_cyan">#0D99FF</color>
+    <color name="accent_cyan_dim">#1A0D99FF</color>
+    <color name="accent_cyan_border">#440D99FF</color>
+    <color name="accent_emerald">#0ACF83</color>
+    <color name="accent_emerald_dim">#1A0ACF83</color>
+    <color name="accent_amber">#FFC700</color>
+    <color name="accent_coral">#F24E1E</color>
+    <color name="accent_coral_dim">#1AF24E1E</color>
 </resources>
